@@ -423,6 +423,21 @@ viewer.styles.setGlobalAppearance({ strokeColor: "#164863" });
 viewer.diagnostics.on("transport.error", (event) => console.error(event.error));
 ```
 
+### Print Portion
+
+After the viewer is ready and the document has opened, start area selection
+from your parent toolbar:
+
+```ts
+await viewer.documents.open({ url: "/files/sample.pdf" });
+await viewer.tools.startPrintPortion();
+```
+
+Canvas must advertise the `printPortion` capability. The method accepts optional
+`requestId` and `timeoutMs`, and resolves when Canvas confirms that selection
+started. The user selects the area, chooses the print size, and prints or cancels
+inside Canvas.
+
 ### Modern Annotation Appearance
 
 Fresh Canvas viewers use **Legacy** appearance. The SDK does not change that

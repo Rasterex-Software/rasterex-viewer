@@ -306,6 +306,8 @@ export type {
   ToolbarClickEvent,
   ToolAction,
   ToolControlResult,
+  PrintPortionOptions,
+  PrintPortionStartedResult,
   ToolGroup,
   ToolsApiOptions,
   ToolsEventUnsubscribe,

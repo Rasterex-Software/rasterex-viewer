@@ -183,3 +183,60 @@ test("timeouts, send failure and disconnect remove listeners without retry", asy
   await assert.rejects(h.annotations.count.finish(), /Could not send/);
   assert.equal(h.listeners.get("countFinished").size, 0);
 });
+
+test("Print Portion sends only the request ID and resolves from its matching acknowledgement", async () => {
+  const h = harness(["printPortion"]);
+  const pending = h.tools.startPrintPortion({ requestId: "print-1", timeoutMs: 500 });
+
+  assert.deepEqual(h.sent, [{
+    type: "startPrintPortion",
+    payload: { requestId: "print-1" }
+  }]);
+  h.emit("printPortionStarted", { requestId: "other-print", success: false, error: "unrelated" });
+  h.emit("printPortionStarted", { success: true });
+  assert.equal(h.listeners.get("printPortionStarted").size, 1);
+  await assert.rejects(h.tools.startPrintPortion({ requestId: "print-1" }), { code: "UNKNOWN_COMMAND" });
+
+  h.emit("printPortionStarted", { requestId: "print-1", success: true });
+  assert.deepEqual(await pending, { requestId: "print-1", success: true });
+  assert.equal(h.listeners.get("printPortionStarted").size, 0);
+});
+
+test("Print Portion rejects missing capability and invalid options before sending", async () => {
+  const unsupported = harness([]);
+  await assert.rejects(unsupported.tools.startPrintPortion(), { code: "CAPABILITY_NOT_SUPPORTED" });
+  assert.equal(unsupported.sent.length, 0);
+
+  const h = harness(["printPortion"]);
+  for (const options of [null, [], { requestId: " " }, { requestId: "a".repeat(257) }, { timeoutMs: 0 }]) {
+    await assert.rejects(h.tools.startPrintPortion(options), { code: "UNKNOWN_COMMAND" });
+  }
+  assert.equal(h.sent.length, 0);
+});
+
+test("Print Portion preserves Canvas failures and cleans up timed-out or disconnected requests", async () => {
+  const h = harness(["printPortion"]);
+  const rejected = h.tools.startPrintPortion({ requestId: "print-error" });
+  const result = {
+    requestId: "print-error",
+    success: false,
+    error: "Print portion is unavailable for this view."
+  };
+  h.emit("printPortionStarted", result);
+  await assert.rejects(rejected, (error) =>
+    error.code === "UNKNOWN_COMMAND" && error.message === result.error && error.context.result === result
+  );
+
+  const invalid = h.tools.startPrintPortion({ requestId: "print-invalid" });
+  h.emit("printPortionStarted", { requestId: "print-invalid", success: "true" });
+  await assert.rejects(invalid, /invalid result/);
+
+  await assert.rejects(h.tools.startPrintPortion({ timeoutMs: 5 }), { code: "COMMAND_TIMEOUT" });
+  const pending = h.tools.startPrintPortion();
+  h.tools.disconnect();
+  await assert.rejects(pending, { code: "VIEWER_NOT_READY" });
+
+  h.broker.send = () => { throw new Error("send failed"); };
+  await assert.rejects(h.tools.startPrintPortion(), /Could not send/);
+  assert.equal(h.listeners.get("printPortionStarted").size, 0);
+});

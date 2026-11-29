@@ -26,6 +26,8 @@ const annotationSelect = element<HTMLSelectElement>("annotation");
 const status = element("connection-status");
 
 const docStatus = element("document-status");
+const printPortionButton = element<HTMLButtonElement>("start-print-portion");
+const printPortionStatus = element("print-portion-status");
 
 const logOutput = element("log");
 
@@ -136,6 +138,8 @@ function controls() {
   documentControls.disabled = busy || !documentReady;
   appearance.disabled =
     busy || !ready || !viewer?.getInfo().capabilities?.includes("measurementAppearance");
+  printPortionButton.disabled =
+    busy || !ready || !documentReady || !viewer?.getInfo().capabilities?.includes("printPortion");
   element<HTMLButtonElement>("connect").disabled = busy;
   measurementInspector.controls(busy);
   annotationImportPanel.controls(busy || !documentReady);
@@ -243,6 +247,7 @@ async function connect() {
   ready = false;
   documentReady = false;
   docStatus.textContent = "Open a test document after connecting.";
+  printPortionStatus.textContent = "";
   baseline = undefined;
   mode = "legacy";
   appearance.value = mode;
@@ -274,6 +279,7 @@ async function connect() {
     fileIndex = payload.fileIndex ?? 0;
     pageIndex = 0;
     documentReady = true;
+    printPortionStatus.textContent = "";
     annotationImportPanel.resetResult();
     editingCountPanel.reset();
     docStatus.textContent = `Document ready: ${payload.fileName ?? "file"} · file ${fileIndex}, page ${pageIndex + 1}`;
@@ -454,6 +460,21 @@ element("open-url").addEventListener("click", () =>
       url: element<HTMLInputElement>("document-url").value
     });
     await refresh();
+  })
+);
+printPortionButton.addEventListener("click", () =>
+  run(async () => {
+    if (!viewer || !documentReady) return;
+
+    printPortionStatus.textContent = "Starting print selection…";
+    try {
+      const result = await viewer.tools.startPrintPortion();
+      log("printPortionStarted", result);
+      printPortionStatus.textContent = "Drag an area in Canvas to open the print preview.";
+    } catch (error) {
+      printPortionStatus.textContent = error instanceof Error ? error.message : String(error);
+      throw error;
+    }
   })
 );
 element("activate").addEventListener("click", () =>

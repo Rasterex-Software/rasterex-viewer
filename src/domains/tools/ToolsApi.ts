@@ -1,8 +1,9 @@
-import { ParentCommands } from "../canvas/ParentCommands.js";
+import { isRecord, ParentCommands } from "../canvas/ParentCommands.js";
 import type { ParentCommandOptions } from "../canvas/ParentCommands.js";
 import { validToolState } from "../canvas/parentToolState.js";
 import type { ParentToolStateResult } from "../annotations/editingCountTypes.js";
 import {
+  createCanvasCommandError,
   sendCanvasCommandWithResult,
   sendCanvasFireAndForget,
   type RequestPayload
@@ -15,6 +16,8 @@ import { ToolsThreeDApi } from "./ToolsThreeDApi.js";
 import { ToolsToolbarApi } from "./ToolsToolbarApi.js";
 import type {
   CanvasToolControlOptions,
+  PrintPortionOptions,
+  PrintPortionStartedResult,
   ToolControlResult,
   ToolSetOptions,
   ToolsApiOptions
@@ -50,6 +53,20 @@ export class ToolsApi {
     return this.parentCommands.request(
       { type: "getParentToolState", reply: "parentToolState", capability: "parentTools" },
       {}, options, validToolState
+    );
+  }
+
+  /** Starts area selection in Canvas after the document is ready. */
+  async startPrintPortion(options: PrintPortionOptions = {}): Promise<PrintPortionStartedResult> {
+    if (!isRecord(options)) {
+      throw createCanvasCommandError("startPrintPortion", "Print Portion options must be an object.");
+    }
+
+    return this.parentCommands.request(
+      { type: "startPrintPortion", reply: "printPortionStarted", capability: "printPortion" },
+      {},
+      options,
+      () => true
     );
   }
 
