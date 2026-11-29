@@ -74,6 +74,13 @@ The included PDF is copied unchanged from Canvas's synthetic
 `tests/fixtures/pdf-measurement-coordinates.pdf` fixture; no real customer drawing
 is included. This sample does not address the documented viewer-rotation issue.
 
+## Print Portion
+
+Once the test PDF is ready, select **Print portion** under **Native tools**.
+The parent calls the local SDK method and logs `printPortionStarted`. Drag a
+selection in Canvas, try **Fit to page** and **Selection size**, then print or
+cancel. The button is enabled only when Canvas advertises `printPortion`.
+
 ## Measurement inspection and vertex selection
 
 The parent now has a Measurement / vertex inspection disclosure. Refresh native

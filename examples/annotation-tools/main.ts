@@ -1,3 +1,5 @@
+import { testUser } from "./test-user.js";
+import { createEditingCountPanel } from "./editing-count-panel.js";
 import { createAnnotationImportPanel } from "./annotation-import-panel.js";
 import { createMeasurementInspector } from "./measurement-inspector.js";
 import { createViewer, SDK_VERSION } from "../../dist/index.js";
@@ -24,6 +26,8 @@ const annotationSelect = element<HTMLSelectElement>("annotation");
 const status = element("connection-status");
 
 const docStatus = element("document-status");
+const printPortionButton = element<HTMLButtonElement>("start-print-portion");
+const printPortionStatus = element("print-portion-status");
 
 const logOutput = element("log");
 
@@ -60,6 +64,16 @@ const annotationImportPanel = createAnnotationImportPanel({
   refresh,
   log
 });
+
+const editingCountPanel = createEditingCountPanel({
+  getViewer: () => viewer,
+  getRecords: () => records,
+  getSelectedGuid: () => annotationSelect.value,
+  run,
+  refresh,
+  log
+});
+editingCountPanel.reset();
 
 const tools: Array<[ToolAction, string, ToolGroup]> = [
   ["SHAPE_RECTANGLE", "Rectangle", "drawing"],
@@ -124,9 +138,12 @@ function controls() {
   documentControls.disabled = busy || !documentReady;
   appearance.disabled =
     busy || !ready || !viewer?.getInfo().capabilities?.includes("measurementAppearance");
+  printPortionButton.disabled =
+    busy || !ready || !documentReady || !viewer?.getInfo().capabilities?.includes("printPortion");
   element<HTMLButtonElement>("connect").disabled = busy;
   measurementInspector.controls(busy);
   annotationImportPanel.controls(busy || !documentReady);
+  editingCountPanel.controls(busy || !documentReady);
 }
 
 async function run(operation: () => unknown | Promise<unknown>) {
@@ -180,6 +197,7 @@ async function refresh() {
   if (records.some((item) => guid(item) === selected)) {
     annotationSelect.value = selected;
   }
+  editingCountPanel.setRecords(records);
   log("annotations.snapshot", { count: records.length });
 }
 
@@ -223,10 +241,13 @@ function geometrySnapshot() {
 async function connect() {
   measurementInspector.reset();
   annotationImportPanel.resetResult();
+  editingCountPanel.reset();
   const token = ++generation;
   viewer?.destroy();
   ready = false;
   documentReady = false;
+  docStatus.textContent = "Open a test document after connecting.";
+  printPortionStatus.textContent = "";
   baseline = undefined;
   mode = "legacy";
   appearance.value = mode;
@@ -245,6 +266,11 @@ async function connect() {
     commandTimeoutMs: 150000
   });
   const current = viewer;
+  current.annotations.count.onFinished(() => {
+    if (generation === token) {
+      editingCountPanel.finished();
+    }
+  });
   current.documents.on("fileReady", (payload) => {
     if (generation !== token) {
       return;
@@ -253,7 +279,9 @@ async function connect() {
     fileIndex = payload.fileIndex ?? 0;
     pageIndex = 0;
     documentReady = true;
+    printPortionStatus.textContent = "";
     annotationImportPanel.resetResult();
+    editingCountPanel.reset();
     docStatus.textContent = `Document ready: ${payload.fileName ?? "file"} · file ${fileIndex}, page ${pageIndex + 1}`;
     log("fileReady", payload);
     controls();
@@ -288,6 +316,7 @@ async function connect() {
       baseline = undefined;
       measurementInspector.reset();
       annotationImportPanel.resetResult();
+      editingCountPanel.reset();
     }
   });
   current.documents.on("fileLoadFailed", (payload) => {
@@ -331,10 +360,7 @@ async function connect() {
     return;
   }
   ready = true;
-  const user = await current.collaboration.setUser({
-    username: "sdk-local-annotation-test",
-    displayName: "SDK local test"
-  });
+  const user = await current.collaboration.setUser(testUser);
 
   if (!user.success) {
     throw new Error(user.reason || "Could not set the local test user");
@@ -434,6 +460,21 @@ element("open-url").addEventListener("click", () =>
       url: element<HTMLInputElement>("document-url").value
     });
     await refresh();
+  })
+);
+printPortionButton.addEventListener("click", () =>
+  run(async () => {
+    if (!viewer || !documentReady) return;
+
+    printPortionStatus.textContent = "Starting print selection…";
+    try {
+      const result = await viewer.tools.startPrintPortion();
+      log("printPortionStarted", result);
+      printPortionStatus.textContent = "Drag an area in Canvas to open the print preview.";
+    } catch (error) {
+      printPortionStatus.textContent = error instanceof Error ? error.message : String(error);
+      throw error;
+    }
   })
 );
 element("activate").addEventListener("click", () =>

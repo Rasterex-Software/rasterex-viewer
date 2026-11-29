@@ -4,6 +4,15 @@ import type {
   DomainEventUnsubscribe
 } from "../../utils/DomainEventEmitter.js";
 
+import type { ParentCommandOptions } from "../canvas/ParentCommands.js";
+
+export type PrintPortionOptions = ParentCommandOptions;
+
+export interface PrintPortionStartedResult {
+  requestId: string;
+  success: true;
+}
+
 export type ToolGroup = "drawing" | "annotation" | "measurement";
 
 export type ToolAction =
@@ -235,6 +244,7 @@ export type ToolsToolbarEventHandler<TEventName extends ToolsToolbarEventName> =
 export type ToolsEventUnsubscribe = DomainEventUnsubscribe;
 
 export interface ToolsApiOptions {
+  getCapabilities?: () => readonly string[] | null;
   getBroker: () => CanvasMessageBroker | null;
   getIsReady: () => boolean;
   commandTimeoutMs: number;
